@@ -14,12 +14,15 @@ export function rank(a,b){
   const i=specials.indexOf(key)
   if(i>=0) return result(16-i,['알리','독사','구삥','장삥','장사','세륙'][i])
   const k=(x.m+y.m)%10
-  const both=x.type==='열' && y.type==='열'
-  const note={'4-9':both?'멍텅구리 구사 · 장땡 이하 재경기':'구사 · 알리 이하 재경기',
-    '3-7':x.type==='광' && y.type==='열'?'땡잡이 · 1~9땡 상대 시 승리':'',
-    '4-7':both?'암행어사 · 13·18광땡 상대 시 승리':''}
-  return result(k,k===9?'갑오':k?k+'끗':'망통',note[key])
+  const special=specialsList.find(rule=>rule.matches(x,y))
+  return {...result(k,k===9?'갑오':k?k+'끗':'망통',special?.condition),special}
 }
+export const specialsList=[
+  {name:'암행어사',cards:'4열 + 7열',condition:'13·18광땡에 승리',matches:(x,y)=>x.id===6&&y.id===12},
+  {name:'땡잡이',cards:'3광 + 7열',condition:'1~9땡에 승리',matches:(x,y)=>x.id===4&&y.id===12},
+  {name:'멍텅구리 구사',cards:'4열 + 9열',condition:'장땡 이하 재경기',matches:(x,y)=>x.id===6&&y.id===16},
+  {name:'구사',cards:'4월 + 9월',condition:'알리 이하 재경기',matches:(x,y)=>x.m===4&&y.m===9}
+]
 export function combinations(hand){
   return hand.flatMap((a,i)=>hand.slice(i+1).map(b=>rank(a,b))).sort((a,b)=>b.score-a.score)
 }
