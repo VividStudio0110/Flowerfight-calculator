@@ -1,0 +1,12 @@
+Korean Hwatu SVG card set
+
+Individual SVG files: Spenĉjo
+Korean-style Hwatu master design: Marcus Richert
+Based in part on Hanafuda graphics by Louie Mantia, Jr.
+
+Source category: https://commons.wikimedia.org/wiki/Category:SVG_Hwatu
+Master overview: https://commons.wikimedia.org/wiki/File:Hwatu_overview.svg
+License: Creative Commons Attribution-ShareAlike 4.0 International
+License URL: https://creativecommons.org/licenses/by-sa/4.0/
+
+Via https://github.com/itsent-lab/hwatu (unchanged SVG subset)
