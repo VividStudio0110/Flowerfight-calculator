@@ -10,12 +10,14 @@ export async function train(){
     const img=new Image()
     img.src=card.src
     await img.decode()
-    for(const [sx,sy,skew,cover] of [[1,1,0,0],[.72,.72,0,0],[.82,1,.13,1],[.92,.86,-.14,-1]]){
+    for(const [sx,sy,skew,cover,blur=0] of [[1,1,0,0],[.72,.72,0,0],[.82,1,.13,1],[.92,.86,-.14,-1],[.65,.59,.04,0,.7],[.87,.78,-.05,0,1.1]]){
       g.resetTransform()
       g.fillStyle='#696455'
       g.fillRect(0,0,260,386)
       g.setTransform(sx,0,skew,sy,130,193)
+      g.filter=blur?`blur(${blur}px) contrast(.82)`:"none"
       g.drawImage(img,-100,-163,200,326)
+      g.filter="none"
       if(cover){
         g.fillStyle='#ae4934'
         g.fillRect(cover>0?51:-100,-163,49,326)

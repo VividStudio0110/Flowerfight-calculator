@@ -1,3 +1,4 @@
+import {motifMatches} from './motifs.mjs'
 // Each neighbour stores a card id and a position in a canonical 200 x 326 card.
 export function describe(canvas){
   const rgba=canvas.data?cv.matFromImageData(canvas):cv.imread(canvas),gray=new cv.Mat(),mask=new cv.Mat()
@@ -26,7 +27,10 @@ function locate(matches,id){
     if(w<.25||w>3||w/h<.55||w/h>1.65||a*e-b*d<.75*w*h)return null
     const hits=matches.filter((_,i)=>mask.data[i])
     const spread=k=>Math.max(...hits.map(m=>m[k]))-Math.min(...hits.map(m=>m[k]))
-    if(hits.length<15||spread('u')<28||spread('v')<45)return null
+    // Distinctive, spatially consistent fragments can survive heavy overlap.
+    const unique=hits.filter(m=>m.unique)
+    const cells=new Set(unique.map(m=>Math.floor(m.u/18)+':'+Math.floor(m.v/18)))
+    if((hits.length<15&&(unique.length<6||cells.size<4))||spread('u')<23||spread('v')<32)return null
     return {id,score:hits.length,x:a*100+b*163+c,y:d*100+e*163+f,w:w*200,matrix:[a,d,b,e,c,f]}
   }finally{
     src.delete(); dst.delete(); mask.delete(); transform?.delete()
@@ -49,22 +53,31 @@ export function classifier(data){
     const {points,bytes,cols}=describe(canvas)
     const groups=Array.from({length:20},()=>[])
     points.forEach((p,i)=>{
-      let best=100,j=-1
+      let best=100,other=130,j=-1
       const k=i*cols
       tables.forEach((map,t)=>{
         const bucket=map.get(hash(bytes,k,t))
         if(!bucket)return
         for(const offset of bucket){
           let dist=0
-          for(let b=0;b<cols&&dist<best;b++)dist+=bits[bytes[k+b]^data[offset+3+b]]
-          if(dist<best){best=dist;j=offset}
+          for(let b=0;b<cols&&dist<other;b++)dist+=bits[bytes[k+b]^data[offset+3+b]]
+          if(dist<best){
+            if(j>=0&&data[offset]!==data[j])other=best
+            best=dist
+            j=offset
+          }else if(dist<other&&data[offset]!==data[j])other=dist
         }
       })
-      if(j>=0)groups[data[j]].push({...p,u:data[j+1],v:data[j+2]*2})
+      if(j>=0)groups[data[j]].push({...p,unique:best<other*.78,u:data[j+1],v:data[j+2]*2})
     })
     const found=[]
     for(const hit of groups.map(locate).filter(Boolean).sort((a,b)=>b.score-a.score)){
       if(!found.some(p=>Math.hypot(hit.x-p.x,hit.y-p.y)<.32*Math.min(p.w,hit.w)))found.push(hit)
+    }
+    if(found.length<3&&canvas.data){
+      for(const hit of motifMatches(canvas)){
+        if(!found.some(p=>p.id===hit.id||Math.hypot(hit.x-p.x,hit.y-p.y)<.45*Math.min(p.w,hit.w)))found.push(hit)
+      }
     }
     return found.slice(0,3).sort((a,b)=>a.x-b.x)
   }
