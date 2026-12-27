@@ -85,122 +85,90 @@ $('info').onclick=()=>$('guide').showModal()
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 render()
 
-// Compare local brightness and chroma on a reduced grid in both orientations.
 const video=document.querySelector('video')
-const canvas=document.createElement('canvas')
-canvas.width=12
-canvas.height=20
-const ctx=canvas.getContext('2d',{willReadFrequently:true})
-function features(source,x,y,w,h){
-  ctx.fillStyle='white'
-  ctx.fillRect(0,0,12,20)
-  ctx.imageSmoothingQuality='high'
-  ctx.drawImage(source,x,y,w,h,0,0,12,20)
-  const data=ctx.getImageData(0,0,12,20).data
-  const pixels=[]
-  for(let i=0;i<data.length;i+=4){
-    const [r,g,b]=data.subarray(i,i+3)
-    pixels.push([(r+g+b)/3,r-g,b-g])
-  }
-  const mean=pixels.reduce((s,p)=>s+p[0],0)/pixels.length
-  const contrast=Math.sqrt(pixels.reduce((s,p)=>s+(p[0]-mean)**2,0)/pixels.length)
-  return {contrast,pixels:pixels.map(([l,r,b])=>[(l-mean)*65/Math.max(20,contrast),r*.65,b*.65])}
+const scan=$('scan'),notice=$('notice'),toggle=$('toggle')
+const worker=new Worker('./worker.js')
+let session=0,ready=false,active=false,frame=null
+function refresh(){
+  scan.disabled=!active||!ready||!!frame
+  if(!scan.disabled)notice.textContent='패 1~3장을 크게 보여 주세요. 그림이 보일 때 검증을 누르세요.'
 }
-const references=Promise.all(deck.map(async c=>{
-  const image=new Image()
-  image.src=c.src
-  await image.decode()
-  return features(image,0,0,image.width,image.height).pixels
-}))
-function capture(box){
-  const rect=video.getBoundingClientRect()
-  const scale=Math.min(video.videoWidth/rect.width,video.videoHeight/rect.height)
-  const w=box.width*scale,h=box.height*scale
-  const cx=video.videoWidth/2+(box.left+box.width/2-rect.left-rect.width/2)*scale
-  const cy=video.videoHeight/2
-  const crop=document.createElement('canvas')
-  crop.width=246
-  crop.height=400
-  crop.getContext('2d').drawImage(video,cx-w/2,cy-h/2,w,h,0,0,246,400)
-  return crop
-}
-function match(crop,refs){
-  const w=crop.width,h=crop.height
-  const distances=refs.map(()=>Infinity)
-  for(const f of [.91,1]){
-    const {pixels,contrast}=features(crop,w*(1-f)/2,h*(1-f)/2,w*f,h*f)
-    if(contrast<18) continue
-    for(const sample of [pixels,pixels.slice().reverse()]){
-      refs.forEach((ref,id)=>{
-        let sum=0,n=0
-        for(let i=0;i<240;i++){
-          if(i%12===0||i%12===11||i<12||i>=228) continue
-          for(let j=0;j<3;j++)sum+=Math.abs(sample[i][j]-ref[i][j])
-          n++
-        }
-        distances[id]=Math.min(distances[id],sum/n)
-      })
-    }
-  }
-  const best=Math.min(...distances)
-  return best<100?deck[distances.indexOf(best)]:null
-}
-const camera=$('camera'),size=$('size')
-size.onchange=()=>{
-  const n=Number(size.value)
-  $('frame').style.aspectRatio=String(.614*n/(1-.03*(n-1)))
-  $('boxes').innerHTML='<div></div>'.repeat(n)
-}
-let session=0,timer
-camera.onclose=()=>{
-  clearInterval(timer)
+function stop(){
   session++
-  video.srcObject?.getTracks().forEach(t=>t.stop())
+  active=false
+  video.srcObject?.getTracks().forEach(track=>track.stop())
   video.srcObject=null
+  $('state').textContent='카메라 꺼짐'
+  toggle.textContent='카메라 켜기'
+  notice.textContent='카메라를 켜거나 아래에서 직접 선택하세요.'
+  refresh()
 }
-$('open').onclick=async()=>{
+async function start(){
   const current=++session
-  size.replaceChildren()
-  for(let i=1;i<=3-hand.length;i++)size.add(new Option(i+'장 추가',i))
-  if(hand.length)size.add(new Option('3장 새로 촬영 (기존 패 교체)',3))
-  size.value=hand.length===3?3:Math.min(2,3-hand.length)
-  size.value=hand.length?size.value:3
-  size.onchange()
-  $('notice').textContent='카메라를 준비하고 있어요.'
-  $('scan').disabled=true
-  camera.showModal()
+  toggle.textContent='끄기'
+  $('state').textContent='카메라 연결 중'
   try{
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}}})
-    if(current!==session)return stream.getTracks().forEach(t=>t.stop())
+    if(session!==current)return stream.getTracks().forEach(t=>t.stop())
     video.srcObject=stream
+    stream.getVideoTracks()[0].onended=()=>{if(session===current)stop()}
     await video.play()
-    const refs=await references
-    if(current!==session)return
-    function read(){
-      const boxes=Array.from($('boxes').children)
-      const crops=boxes.map(b=>capture(b.getBoundingClientRect()))
-      const cards=crops.map(c=>match(c,refs))
-      boxes.forEach((b,i)=>b.textContent=cards[i]?.label||'위치 조정')
-      const next=cards.length===3?cards:hand.concat(cards)
-      const valid=!cards.includes(null)&&new Set(next).size===next.length
-      $('notice').textContent=valid?'패가 맞으면 검증을 누르세요.':'패가 불분명하거나 중복돼요. 위치를 조정해 주세요.'
-      $('scan').disabled=!valid
-      return {valid,next,crops}
-    }
-    read()
-    timer=setInterval(read,300)
-    $('scan').onclick=()=>{
-      const {valid,next,crops}=read()
-      if(!valid)return
-      if(crops.length===3)photos.length=0
-      photos.length=next.length-crops.length
-      photos.push(...crops)
-      hand.splice(0,3,...next)
-      camera.close()
-      render('한 장 더 추가하면 족보를 확인할 수 있어요.')
-      $('hand').scrollIntoView({block:'start'})
-    }
+    if(session!==current)return
+    active=true
+    $('state').textContent='● 실시간'
+    refresh()
   }catch{
-    if(current===session)$('notice').textContent='카메라 권한과 연결을 확인하거나 창을 닫고 직접 선택해 주세요.'
+    if(session!==current)return
+    stop()
+    notice.textContent='HTTPS 연결과 카메라 권한을 확인한 뒤 다시 켜 주세요.'
   }
+}
+toggle.onclick=()=>toggle.textContent==='끄기'?stop():start()
+window.addEventListener('pagehide',stop)
+window.addEventListener('pageshow',e=>{if(e.persisted)start()})
+start()
+
+function crop(hit){
+  const out=document.createElement('canvas')
+  out.width=200
+  out.height=326
+  const ctx=out.getContext('2d')
+  ctx.setTransform(new DOMMatrix(hit.matrix).inverse())
+  ctx.drawImage(frame,0,0)
+  return out
+}
+scan.onclick=()=>{
+  if(video.readyState<2)return
+  const scale=Math.min(1,720/Math.max(video.videoWidth,video.videoHeight))
+  frame=document.createElement('canvas')
+  frame.width=Math.round(video.videoWidth*scale)
+  frame.height=Math.round(video.videoHeight*scale)
+  const ctx=frame.getContext('2d')
+  ctx.drawImage(video,0,0,frame.width,frame.height)
+  const pixels=ctx.getImageData(0,0,frame.width,frame.height)
+  worker.postMessage(pixels,[pixels.data.buffer])
+  scan.disabled=true
+  $('hand').inert=$('reset').disabled=true
+  notice.textContent='검증 중…'
+}
+function failed(){
+  frame=null
+  ready=false
+  $('hand').inert=$('reset').disabled=false
+  refresh()
+  notice.textContent='인식 오류가 발생했습니다. 새로고침하거나 패를 직접 선택하세요.'
+}
+worker.onerror=failed
+worker.onmessage=({data})=>{
+  if(data.failed)return failed()
+  if(data.ready){ready=true;refresh();return}
+  const hits=data.hits
+  photos.splice(0,photos.length,...hits.map(crop))
+  hand.splice(0,hand.length,...hits.map(hit=>deck[hit.id]))
+  frame=null
+  $('hand').inert=$('reset').disabled=false
+  refresh()
+  notice.textContent=hits.length?hits.length+'장 인식 · 아래에서 패를 확인하세요.':'패를 찾지 못했어요. 그림이 더 보이도록 펼쳐 주세요.'
+  render('다시 검증하거나 빈칸을 눌러 패를 추가하세요.')
+  if(hits.length)$('hand').scrollIntoView({block:'start'})
 }

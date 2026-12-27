@@ -30,3 +30,8 @@ td button{padding:4px 0;text-decoration:underline;text-underline-offset:4px}
 .selected button{color:#ffdb96}
 .missing{color:#68726e;background:#faf9f6}
 @media(max-width:440px){table,td button{font-size:12px}td{padding:9px 3px}#hand button{padding:5px}#status{font-size:12px}}
+#live{position:relative;border-radius:20px;overflow:hidden;height:min(48vh,420px);background:#102b25}
+#live video{object-fit:contain}
+.controls{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;color:white;font-size:13px}
+.controls>*{padding:7px 12px;border-radius:20px;background:#102b25da}
+#notice{text-align:center}

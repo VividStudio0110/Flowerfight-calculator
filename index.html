@@ -4,25 +4,19 @@
 <link rel="stylesheet" href="style.css">
 <main>
 <header><b><i>光</i> 패읽기</b><button id="info">족보 안내 ↗</button></header>
-<section class="hero">
-<small>섯다 족보 계산기</small>
-<h1>내 손에 가장<br>강한 조합은?</h1>
-<div class="fan"><img src="cards/m01-01.svg" alt=""><img src="cards/m03-01.svg" alt=""><img src="cards/m08-01.svg" alt=""></div>
-<button class="primary" id="open"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg> 실시간 카메라 열기</button>
+<section id="live">
+<video autoplay muted playsinline></video>
+<div class="controls"><strong id="state">카메라 연결 중</strong><button id="toggle">끄기</button></div>
 </section>
+<p id="notice" role="status">인식 모델 준비 중…</p>
+<button class="primary" id="scan" disabled>검증</button>
 <h2>내 패 <span id="count"></span><button id="reset">↺ 초기화</button></h2>
 <div id="hand"></div>
 <p id="status" role="status">빈칸을 눌러 직접 선택할 수도 있어요.</p>
 <h2>추천 족보 · 상위 3개</h2><div id="results" aria-live="polite"></div>
-<footer>사진은 기기 안에서만 처리합니다.　<a href="cards/credits.txt">화투 그림 출처</a></footer>
+<footer>영상은 기기 안에서만 처리합니다.　<a href="cards/credits.txt">화투 그림 출처</a></footer>
 </main>
 <dialog id="pick"><h2>패 선택<button data-close>닫기</button></h2><div id="grid"></div><button id="remove">이 패 빼기</button></dialog>
-<dialog id="camera"><h2>실시간 인식<button data-close>닫기</button></h2>
-<select id="size" aria-label="촬영 장수"></select>
-<p>패가 겹치지 않게 한 칸에 한 장씩 맞춰 주세요.</p>
-<div id="frame"><video autoplay muted playsinline></video><div id="boxes"></div></div>
-<p id="notice" role="status"></p>
-<button class="primary" id="scan">검증</button></dialog>
 <dialog id="guide"><h2>족보 안내<button data-close>닫기</button></h2>
 <p>섯다 20장 기준으로 두 장씩 조합해 기본 서열이 높은 순서로 보여 줍니다.</p>
 <b>38광땡 ＞ 13·18광땡 ＞ 장땡 ＞ 9~1땡</b>
